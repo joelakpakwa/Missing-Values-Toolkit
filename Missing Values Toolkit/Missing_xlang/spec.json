@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "tokens": {
+    "true / false": "boolean result",
+    "missing": "the result is itself a missing value (None, NULL, NA, missing)",
+    "nan": "IEEE-754 not-a-number",
+    "error": "the language raises an exception or refuses to evaluate",
+    "n/a": "no meaningful equivalent in that language"
+  },
+  "cases": [
+    {
+      "id": "missing_equals_missing",
+      "kind": "bool",
+      "question": "Is a missing value equal to another missing value?",
+      "results": {
+        "python": {"code": "None == None", "expected": "true"},
+        "sql": {"code": "SELECT NULL = NULL", "expected": "missing"},
+        "cpp": {"code": "std::optional<int>{} == std::optional<int>{}", "expected": "true"},
+        "r": {"code": "NA == NA", "expected": "missing"},
+        "julia": {"code": "missing == missing", "expected": "missing"}
+      }
+    },
+    {
+      "id": "nan_equals_nan",
+      "kind": "bool",
+      "question": "Is NaN equal to NaN?",
+      "results": {
+        "python": {"code": "nan == nan", "expected": "false"},
+        "sql": {"code": "", "expected": "n/a", "note": "SQLite stores NaN as NULL"},
+        "cpp": {"code": "NAN == NAN", "expected": "false"},
+        "r": {"code": "NaN == NaN", "expected": "missing"},
+        "julia": {"code": "NaN == NaN", "expected": "false"}
+      }
+    },
+    {
+      "id": "sum_with_missing",
+      "kind": "number",
+      "question": "What is the sum of 1, <missing>, 3?",
+      "results": {
+        "python": {"code": "sum([1, None, 3])", "expected": "error"},
+        "python+numpy": {"code": "np.sum([1, np.nan, 3])", "expected": "nan"},
+        "python+pandas": {"code": "pd.Series([1, None, 3]).sum()", "expected": "4.0"},
+        "sql": {"code": "SELECT SUM(column1) FROM (VALUES (1),(NULL),(3))", "expected": "4"},
+        "cpp": {"code": "[]{ std::vector<double> v{1, NAN, 3}; return std::accumulate(v.begin(), v.end(), 0.0); }()", "expected": "nan"},
+        "r": {"code": "sum(c(1, NA, 3))", "expected": "missing"},
+        "julia": {"code": "sum([1, missing, 3])", "expected": "missing"}
+      }
+    },
+    {
+      "id": "mean_with_missing",
+      "kind": "number",
+      "question": "What is the mean of 1, <missing>, 3?",
+      "results": {
+        "python": {"code": "statistics.mean([1, None, 3])", "expected": "error"},
+        "python+numpy": {"code": "np.mean([1, np.nan, 3])", "expected": "nan"},
+        "python+pandas": {"code": "pd.Series([1, None, 3]).mean()", "expected": "2.0"},
+        "sql": {"code": "SELECT AVG(column1) FROM (VALUES (1),(NULL),(3))", "expected": "2.0"},
+        "cpp": {"code": "(1.0 + NAN + 3.0) / 3", "expected": "nan"},
+        "r": {"code": "mean(c(1, NA, 3))", "expected": "missing"},
+        "julia": {"code": "using Statistics; mean([1, missing, 3])", "expected": "missing"}
+      }
+    },
+    {
+      "id": "not_in_with_missing",
+      "kind": "bool",
+      "question": "Is 1 NOT in the collection {2, <missing>}?",
+      "results": {
+        "python": {"code": "1 not in [2, None]", "expected": "true"},
+        "sql": {"code": "SELECT 1 NOT IN (2, NULL)", "expected": "missing"},
+        "cpp": {"code": "[]{ std::vector<double> v{2.0, NAN}; return std::find(v.begin(), v.end(), 1.0) == v.end(); }()", "expected": "true"},
+        "r": {"code": "!(1 %in% c(2, NA))", "expected": "true"},
+        "julia": {"code": "!(1 in [2, missing])", "expected": "missing"}
+      }
+    },
+    {
+      "id": "order_comparison_with_missing",
+      "kind": "bool",
+      "question": "Is a missing value less than 1?",
+      "results": {
+        "python": {"code": "None < 1", "expected": "error"},
+        "sql": {"code": "SELECT NULL < 1", "expected": "missing"},
+        "cpp": {"code": "NAN < 1.0", "expected": "false"},
+        "r": {"code": "NA < 1", "expected": "missing"},
+        "julia": {"code": "missing < 1", "expected": "missing"}
+      }
+    },
+    {
+      "id": "missing_in_condition",
+      "kind": "bool",
+      "question": "Does a missing value take the 'true' branch of an if / WHERE?",
+      "results": {
+        "python": {"code": "bool(None)", "expected": "false"},
+        "sql": {"code": "SELECT COUNT(*) > 0 FROM (SELECT 1 WHERE NULL)", "expected": "false"},
+        "cpp": {"code": "static_cast<bool>(nullptr)", "expected": "false"},
+        "r": {"code": "if (NA) TRUE", "expected": "error"},
+        "julia": {"code": "if missing; true; end", "expected": "error"}
+      }
+    },
+    {
+      "id": "nan_in_condition",
+      "kind": "bool",
+      "question": "Does NaN take the 'true' branch of an if?",
+      "results": {
+        "python": {"code": "bool(nan)", "expected": "true"},
+        "cpp": {"code": "static_cast<bool>(NAN)", "expected": "true"},
+        "r": {"code": "if (NaN) TRUE", "expected": "error"},
+        "julia": {"code": "if NaN; true; end", "expected": "error"}
+      }
+    },
+    {
+      "id": "empty_string_is_missing",
+      "kind": "bool",
+      "question": "Is the empty string treated as a missing value?",
+      "results": {
+        "python": {"code": "'' == None", "expected": "false"},
+        "sql": {"code": "SELECT '' IS NULL", "expected": "false", "note": "Oracle is a known exception: '' IS NULL is true there"},
+        "r": {"code": "is.na(\"\")", "expected": "false"},
+        "julia": {"code": "ismissing(\"\")", "expected": "false"}
+      }
+    },
+    {
+      "id": "int_column_with_missing_type",
+      "kind": "string",
+      "question": "What element type results from storing 1, <missing>, 3?",
+      "results": {
+        "python+pandas": {"code": "str(pd.Series([1, None, 3]).dtype)", "expected": "float64"},
+        "python+pandas[nullable]": {"code": "str(pd.Series([1, None, 3], dtype='Int64').dtype)", "expected": "Int64"},
+        "r": {"code": "typeof(c(1L, NA, 3L))", "expected": "integer"},
+        "julia": {"code": "string(eltype([1, missing, 3]))", "expected": "Union{Missing, Int64}"}
+      }
+    }
+  ]
+}

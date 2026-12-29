@@ -16,7 +16,7 @@ A few results from the test suite:
 
 In SQL, a `NOT IN` filter over a column containing `NULL` can return **no rows at all**. In pandas, one missing value turns a whole integer column into floats. And `bool(float("nan"))` is `True` in Python.
 
-The full table is in [`Missing_xlang/matrix.md`](Missing_xlang/matrix.md).
+The full table is in [`Missing_xlang/matrix.md`](matrix.md).
 
 ## Quick start
 
